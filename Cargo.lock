@@ -21,6 +21,11 @@ dependencies = [
 [[package]]
 name = "padtray-xbox"
 version = "0.0.0"
+dependencies = [
+ "padtray-pad",
+ "thiserror",
+ "windows",
+]
 
 [[package]]
 name = "proc-macro2"
