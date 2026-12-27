@@ -1,0 +1,10 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- For 16 to 32 pixels: the same pad with only what is still visible there. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <rect x="4" y="4" width="248" height="248" rx="56" fill="#2b72e6"/>
+  <g transform="translate(12 8) scale(0.91)">
+  <path d="M80 52C54 52 40 64 33 88L12 158C4 188 17 212 42 212C60 212 71 202 80 186L92 166H164L176 186C185 202 196 212 214 212C239 212 252 188 244 158L223 88C216 64 202 52 176 52Z" fill="#fff"/>
+  <circle cx="92" cy="124" r="25" fill="#1d3f86"/>
+  <circle cx="164" cy="124" r="25" fill="#1d3f86"/>
+  </g>
+</svg>

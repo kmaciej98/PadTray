@@ -1,0 +1,70 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#4c9bff"/>
+      <stop offset="1" stop-color="#1a50c4"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.32" r="0.62">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shell" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.6" stop-color="#f3f7fe"/>
+      <stop offset="1" stop-color="#cfdcf2"/>
+    </linearGradient>
+    <linearGradient id="shoulder" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b4c6d"/>
+      <stop offset="1" stop-color="#1c2944"/>
+    </linearGradient>
+    <linearGradient id="middle" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#33435f"/>
+      <stop offset="1" stop-color="#151f35"/>
+    </linearGradient>
+    <linearGradient id="touchpad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dfe8f7"/>
+    </linearGradient>
+    <radialGradient id="cap" cx="0.42" cy="0.34" r="0.75">
+      <stop offset="0" stop-color="#5b6c8c"/>
+      <stop offset="1" stop-color="#1d2a45"/>
+    </radialGradient>
+    <path id="body" d="M82 62C60 62 47 73 41 95L20 160C12 187 23 204 43 204C59 204 69 195 77 181L88 163C92 156 98 153 106 153H150C158 153 164 156 168 163L179 181C187 195 197 204 213 204C233 204 244 187 236 160L215 95C209 73 196 62 174 62Z"/>
+    <g id="stick">
+      <circle r="17.5" fill="#0d1527"/>
+      <circle r="14.5" fill="#46587a"/>
+      <circle r="12.5" fill="url(#cap)"/>
+      <circle r="7.5" fill="none" stroke="#7486a6" stroke-opacity="0.55" stroke-width="1.6"/>
+    </g>
+  </defs>
+
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#background)"/>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#glow)"/>
+
+  <!-- A pad seen from above, in the middle of the icon: as far from the top as from the bottom -->
+  <g transform="translate(13 12.5) scale(0.9)">
+  <use href="#body" transform="translate(0 7)" fill="#0a2c78" fill-opacity="0.32"/>
+  <path d="M54 76C56 60 66 52 82 52H94C99 52 102 55 102 60V76Z" fill="url(#shoulder)"/>
+  <path d="M202 76C200 60 190 52 174 52H162C157 52 154 55 154 60V76Z" fill="url(#shoulder)"/>
+  <use href="#body" fill="url(#shell)"/>
+
+  <!-- The dark middle with the sticks, and the touchpad with its light -->
+  <path d="M84 108H172C181 108 187 117 187 129C187 144 177 153 162 153H94C79 153 69 144 69 129C69 117 75 108 84 108Z" fill="url(#middle)"/>
+  <path d="M88 62L93 100C94 107 98 111 105 111H151C158 111 162 107 163 100L168 62Z" fill="#37c8ff"/>
+  <path d="M92 62L97 98C98 104 101 107 107 107H149C155 107 158 104 159 98L164 62Z" fill="url(#touchpad)"/>
+  <use href="#stick" x="99" y="131"/>
+  <use href="#stick" x="157" y="131"/>
+  <circle cx="128" cy="124" r="4.6" fill="#37c8ff"/>
+  <rect x="121" y="136" width="14" height="4" rx="2" fill="#7486a6"/>
+
+  <!-- Direction buttons on the left, action buttons on the right, and two small ones next to the touchpad -->
+  <path d="M59.5 84H66.500C67.9 84 69 85.1 69 86.500V93H75.500C76.9 93 78 94.1 78 95.500V102.500C78 103.9 76.9 105 75.5 105H69V111.500C69 112.9 67.9 114 66.5 114H59.500C58.1 114 57 112.9 57 111.500V105H50.500C49.1 105 48 103.9 48 102.500V95.500C48 94.1 49.1 93 50.5 93H57V86.500C57 85.1 58.1 84 59.5 84Z" fill="#2a3957"/>
+  <circle cx="193" cy="86.5" r="6.2" fill="#22b58a"/>
+  <circle cx="205.5" cy="99" r="6.2" fill="#f0616d"/>
+  <circle cx="193" cy="111.5" r="6.2" fill="#3f86f5"/>
+  <circle cx="180.5" cy="99" r="6.2" fill="#c06fd6"/>
+  <rect x="80" y="70" width="4.5" height="11" rx="2.25" transform="rotate(-8 82 75)" fill="#8fa3c4"/>
+  <rect x="171.5" y="70" width="4.5" height="11" rx="2.25" transform="rotate(8 174 75)" fill="#8fa3c4"/>
+  </g>
+</svg>
