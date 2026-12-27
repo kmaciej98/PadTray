@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Draws the icon of the program from its SVG sources in app/icons. Run with `npm run icons` after changing one; the
-// results are kept in the repository, so building the program does not need this step. The tray icons are drawn by the
-// program itself, from the state of the pad.
+// results are kept in the repository, so building the program does not need this step. The program makes the
+// tray icon from tray.png and tray-small.png, see app/src/icon.rs.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { Resvg } from "@resvg/resvg-js";
 
 const folder = new URL("../../icons/", import.meta.url);
 
-const render = (name, size) =>
-  new Resvg(readFileSync(new URL(name, folder), "utf8"), { fitTo: { mode: "width", value: size } }).render();
+const read = (name) => readFileSync(new URL(name, folder), "utf8");
+const picture = (svg, size) => new Resvg(svg, { fitTo: { mode: "width", value: size } }).render();
+const render = (name, size) => picture(read(name), size);
 
 const save = (name, data) => {
   writeFileSync(new URL(name, folder), data);
@@ -75,3 +76,14 @@ const appIcon = [16, 20, 24]
   .concat([32, 40, 48, 64, 128, 256].map((size) => ({ source: "icon.svg", size })));
 save("icon.ico", container(appIcon));
 save("icon.png", render("icon.svg", 256).asPng());
+
+/** The icon for the tray: without an empty edge around the background, and with a pad as large as possible. */
+function tray(source, name, pad) {
+  let svg = read(source);
+  const background = /<rect x="\d+" y="\d+" width="24\d" height="24\d" rx="56"/g;
+  if (!background.test(svg) || !svg.includes(pad.from)) throw new Error(`${source} has changed`);
+  svg = svg.replace(background, '<rect width="256" height="256" rx="56"').replace(pad.from, pad.to);
+  save(name, picture(svg, 256).asPng());
+}
+tray("icon.svg", "tray.png", { from: "translate(13 12.5) scale(0.9)", to: "translate(7.7 7.7) scale(0.94)" });
+tray("icon-small.svg", "tray-small.png", { from: "translate(12 8) scale(0.91)", to: "translate(12.8 9.2) scale(0.9)" });

@@ -123,10 +123,10 @@ only what `app/src/commands.rs` offers; it has no access to files, the network o
   window of Windows. Uninstalling uses message boxes for the same reason.
 - An open settings window waits for a named event, so that the tray can bring it to the front.
 
-The tray icon is drawn by the program from the state (`app/src/icon.rs`), like the first version drew it: a battery with
-the level as a coloured bar, a bolt while charging, a struck-through pad when none is on, dark on a light taskbar. The
-notices (`app/src/overlay.rs`) are plain windows, not web pages: cards in the colours of the settings, on top of everything,
-without focus, click-through, for nine seconds, with a sound of Windows.
+The tray icon is made by the program from the state (`app/src/icon.rs`): the icon of the program in the middle, in colour
+with the level below it as a green, orange or red bar, or in grey without a bar when no pad is on. Whether a pad charges
+is in the tooltip and the menu. The notices (`app/src/overlay.rs`) are plain windows, not web pages: cards in the colours
+of the settings, on top of everything, without focus, click-through, for nine seconds, with a sound of Windows.
 
 ## Installation
 

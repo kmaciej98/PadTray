@@ -25,7 +25,7 @@ use tauri::{
     AppHandle, RunEvent, Wry,
 };
 use windows::{
-    core::{w, PCWSTR},
+    core::w,
     Win32::{
         System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD},
         UI::{
@@ -36,7 +36,7 @@ use windows::{
 };
 
 use crate::{
-    icon::{self, Look, PadLook},
+    icon::{self, Look},
     overlay::{self, Battery, Notice},
     shell::{self, Instance},
     texts::texts,
@@ -48,7 +48,7 @@ const IDLE_NEVER: &str = "idle-never";
 const XBOX: &str = "xbox";
 const SETTINGS: &str = "settings";
 const CLOSE: &str = "close";
-/// The taskbar may change between light and dark, and the idle time grows.
+/// The idle time grows, and the size of the icon changes with the scale of the screen.
 const REFRESH_INTERVAL: Duration = Duration::from_secs(2);
 /// Before the tray tries the service again.
 const RETRY: Duration = Duration::from_secs(3);
@@ -69,7 +69,8 @@ struct Shown {
     app: AppHandle,
     tray: TrayIcon,
     items: Items,
-    look: Option<Look>,
+    /// The look of the icon and its size.
+    icon: Option<(Look, u32)>,
 }
 
 /// What the service said last. `None` while it does not run.
@@ -94,7 +95,7 @@ pub fn run() -> tauri::Result<()> {
             move |app| {
                 let items = items(app.handle(), 1)?;
                 let tray = TrayIconBuilder::new()
-                    .icon(image(look(None)))
+                    .icon(image(Look::Off, icon_size()))
                     .tooltip(texts().not_running)
                     .menu(&menu(app.handle(), &items)?)
                     .show_menu_on_left_click(true)
@@ -107,7 +108,7 @@ pub fn run() -> tauri::Result<()> {
                     app: app.handle().clone(),
                     tray,
                     items,
-                    look: None,
+                    icon: None,
                 }));
                 refresh(&mut lock(&shown), None);
                 watch(shown, latest);
@@ -222,11 +223,11 @@ fn watch(shown: Arc<Mutex<Shown>>, latest: Latest) {
 
 /// Updates icon, tooltip and menu.
 fn refresh(shown: &mut Shown, state: Option<&State>) {
-    let picture = look(state);
-    if shown.look != Some(picture) {
+    let (look, size) = (look(state), icon_size());
+    if shown.icon != Some((look, size)) {
         // Fails only while the program ends.
-        let _ = shown.tray.set_icon(Some(image(picture)));
-        shown.look = Some(picture);
+        let _ = shown.tray.set_icon(Some(image(look, size)));
+        shown.icon = Some((look, size));
     }
     let t = texts();
     let lines = lines(state);
@@ -344,34 +345,22 @@ fn main_pad(state: &State) -> Option<&Pad> {
 }
 
 fn look(state: Option<&State>) -> Look {
-    let pad = state.and_then(main_pad).map(|pad| PadLook {
-        percent: pad.battery,
-        charging: pad.charge != Charge::Discharging,
-    });
-    Look {
-        pad,
-        light: light_taskbar(),
-    }
+    let pad = state.and_then(main_pad);
+    pad.map_or(Look::Off, |pad| Look::On(pad.battery))
 }
 
-fn image(look: Look) -> Image<'static> {
+fn icon_size() -> u32 {
     // SAFETY: Has no requirements.
     let size = unsafe { GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem()) };
-    let size = u32::try_from(size).unwrap_or(16).max(16);
-    Image::new_owned(icon::draw(size, look), size, size)
+    u32::try_from(size).unwrap_or(16).max(16)
 }
 
-/// Whether the taskbar is light, so that the icon has to be dark.
-fn light_taskbar() -> bool {
-    is_light(w!("SystemUsesLightTheme"))
+fn image(look: Look, size: u32) -> Image<'static> {
+    Image::new_owned(icon::draw(size, look), size, size)
 }
 
 /// Whether windows are light. The taskbar has its own setting.
 pub fn light_apps() -> bool {
-    is_light(w!("AppsUseLightTheme"))
-}
-
-fn is_light(setting: PCWSTR) -> bool {
     let mut value = 0_u32;
     let mut size = size_of::<u32>() as u32;
     // SAFETY: The key and value names are constants, and `value` has the size given.
@@ -379,7 +368,7 @@ fn is_light(setting: PCWSTR) -> bool {
         RegGetValueW(
             HKEY_CURRENT_USER,
             w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"),
-            setting,
+            w!("AppsUseLightTheme"),
             RRF_RT_REG_DWORD,
             None,
             Some(std::ptr::from_mut(&mut value).cast()),
@@ -538,7 +527,16 @@ mod tests {
             pad(4, Some(25), true),
         ]);
         assert_eq!(main_pad(&state).unwrap().number, 4);
-        assert!(main_pad(&self::state(vec![pad(1, Some(5), false)])).is_none());
+        assert_eq!(look(Some(&state)), Look::On(Some(25)));
+        assert_eq!(
+            look(Some(&self::state(vec![pad(1, None, true)]))),
+            Look::On(None)
+        );
+        assert_eq!(
+            look(Some(&self::state(vec![pad(1, Some(5), false)]))),
+            Look::Off
+        );
+        assert_eq!(look(None), Look::Off);
     }
 
     #[test]

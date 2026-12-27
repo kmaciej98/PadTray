@@ -22,8 +22,8 @@
 
 PadTray looks after a DualSense or DualSense Edge connected to a Windows PC by cable or Bluetooth.
 
-- The battery next to the clock: an icon with the level in colour, a bolt while charging, a struck-through pad when none
-  is on. Several pads at once: the icon shows the emptiest one; the menu and the tooltip have a line for each pad.
+- The battery next to the clock: the icon is in colour with the level as a bar below it, and grey when no pad is on.
+  Several pads at once: the bar shows the emptiest one; the menu and the tooltip have a line for each pad.
 - A notice at the top of the screen, also over games, when the battery gets low (25%) and almost empty (5%), when
   charging starts and when the pad is full. It takes no focus and clicks go through it.
 - Turns a pad off that is not used for some minutes (5 to 60, or never), and on demand from the menu. Like holding the
@@ -86,7 +86,7 @@ that use pads, and turn the mode off and on. Battery, notices and turning off wo
 
 | What you see | What helps |
 |---|---|
-| The icon shows a struck-through pad | Turn the pad on with the PS button, or connect it again by cable or Bluetooth |
+| The icon is grey | Turn the pad on with the PS button, or connect it again by cable or Bluetooth |
 | "PadTray is not running" | Open the settings and choose **Start**. If it stops again, the log (settings, *More*) says why |
 | The battery says "?" for a moment | A pad on Bluetooth sends its battery only in its full reports. PadTray asks for them; it takes a second |
 | The pad is not turned off | Only pads connected by Bluetooth can be. Check that Bluetooth is on |
