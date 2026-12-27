@@ -93,8 +93,8 @@ tested with a PC that exists only in memory:
   pad comes back under a new id. A failed attempt is tried again after 30 seconds, then 1, 2 and 5 minutes; its error is
   part of the state. Every tick checks that each controller is still connected: one that the driver has dropped (an
   update of the driver, sleep) is detached and attached again after 5 seconds. The pad is
-  opened again without sharing first, which hides it from games; if another program has it open already, it stays
-  shared, and the log says so. When the mode is turned off, the pad goes off or away, or the service stops, the
+  opened again without sharing first, which hides it from games, see [xbox.md](xbox.md); if another program does not let
+  go of it, it stays shared, and the settings say so. When the mode is turned off, the pad goes off or away, or the service stops, the
   controller is detached and the pad shared again. When the service stops, the pipe closes first, so that no client waits,
 then attaching that has begun is waited for and everything is detached. A panic ends the process (release builds abort),
 so that Windows restarts the service.

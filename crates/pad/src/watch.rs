@@ -207,8 +207,9 @@ impl Watcher {
         })
     }
 
-    /// Opens the pad again with or without sharing. Exclusive access fails with [`Error::InUse`] if another program
-    /// has the pad open; the pad then stays open shared. Either way an [`PadEvent::Added`] tells the outcome.
+    /// Opens the pad again with or without sharing. For exclusive access the pad is taken away from programs that have it
+    /// open, which needs administrator rights. If that does not work it fails with [`Error::InUse`], and the pad stays open
+    /// shared. Either way an [`PadEvent::Added`] tells the outcome.
     /// Takes up to a few seconds; do not call it from the event callback.
     pub fn set_exclusive(&self, id: PadId, on: bool) -> Result<()> {
         let pad = self.pad(id)?;
@@ -224,9 +225,15 @@ impl Watcher {
         if let Some(old) = conn.take() {
             old.stop();
         }
-        let (device, result) = match Device::open(&pad.path, pad.probe.caps, on) {
+        let (path, caps) = (&pad.path, pad.probe.caps);
+        let opened = if on {
+            Device::open(path, caps, true).or_else(|_| Device::open_first(path, caps))
+        } else {
+            Device::open_and_announce(path, caps)
+        };
+        let (device, result) = match opened {
             Ok(d) => (Ok(d), Ok(())),
-            Err(e) if on => (Device::open(&pad.path, pad.probe.caps, false), Err(e)),
+            Err(e) if on => (Device::open(path, caps, false), Err(e)),
             Err(e) => (Err(e), Ok(())),
         };
         let started = device.and_then(|d| start_reader(&self.inner, &pad, d));
@@ -358,13 +365,22 @@ fn monitor(inner: &Arc<Inner>) {
     }
 }
 
+fn contains(paths: &[String], path: &str) -> bool {
+    paths.iter().any(|p| p.eq_ignore_ascii_case(path))
+}
+
 fn scan(inner: &Arc<Inner>) {
     // A failing device list is not worth stopping for: the next scan tries again.
     let Ok(paths) = hid::paths() else { return };
     let known: Vec<_> = lock(&inner.pads).values().cloned().collect();
     for pad in &known {
-        if !paths.iter().any(|p| p.eq_ignore_ascii_case(&pad.path)) {
-            remove(inner, pad);
+        if !contains(&paths, &pad.path) {
+            // Taking the pad from other programs makes it disappear for a moment. That holds this lock, so afterwards the
+            // pad is back, unless it has really gone.
+            drop(lock(&pad.conn));
+            if hid::paths().is_ok_and(|paths| !contains(&paths, &pad.path)) {
+                remove(inner, pad);
+            }
         }
     }
     for path in paths {

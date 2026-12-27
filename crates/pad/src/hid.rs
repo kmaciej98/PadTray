@@ -5,18 +5,23 @@
 //! while a read waits for the next input report. That matters for exclusive access: with sharing off there can be no
 //! second handle.
 
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use windows::core::{HSTRING, PCWSTR};
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
     CM_Get_Device_Interface_ListW, CM_Get_Device_Interface_List_SizeW,
-    CM_GET_DEVICE_INTERFACE_LIST_PRESENT, CR_BUFFER_SMALL, CR_SUCCESS,
+    CM_Get_Device_Interface_PropertyW, CM_Locate_DevNodeW, CM_Query_And_Remove_SubTreeW,
+    CM_Setup_DevNode, CM_GET_DEVICE_INTERFACE_LIST_PRESENT, CM_LOCATE_DEVNODE_NORMAL,
+    CM_REMOVE_NO_RESTART, CM_SETUP_DEVNODE_READY, CONFIGRET, CR_BUFFER_SMALL, CR_SUCCESS,
 };
 use windows::Win32::Devices::HumanInterfaceDevice::{
     HidD_FreePreparsedData, HidD_GetAttributes, HidD_GetHidGuid, HidD_GetPreparsedData,
     HidD_GetSerialNumberString, HidP_GetCaps, HIDD_ATTRIBUTES, HIDP_CAPS, HIDP_STATUS_SUCCESS,
     PHIDP_PREPARSED_DATA,
 };
+use windows::Win32::Devices::Properties::DEVPKEY_Device_InstanceId;
 use windows::Win32::Foundation::{
     CloseHandle, ERROR_IO_PENDING, ERROR_SHARING_VIOLATION, GENERIC_READ, GENERIC_WRITE, HANDLE,
     WAIT_OBJECT_0, WAIT_TIMEOUT,
@@ -317,6 +322,81 @@ fn open(
     }
 }
 
+/// After the device is back, somebody else has it if it could not be opened within this time.
+const FIRST_WITHIN: Duration = Duration::from_millis(300);
+/// For Windows to set the device up again. It takes a few milliseconds.
+const BACK_WITHIN: Duration = Duration::from_secs(3);
+
+/// Takes the device away from every program that has it open, and sets it up again, as if it had been unplugged for a few
+/// milliseconds. Windows asks those programs first; if one refuses, nothing happens and this fails. Needs administrator
+/// rights. The connection of a Bluetooth pad stays.
+///
+/// `taken_away` runs in between, when the device is gone and before it comes back.
+fn restart(path: &str, taken_away: impl FnOnce()) -> Result<()> {
+    let failed = |what, result: CONFIGRET| {
+        if result == CR_SUCCESS {
+            Ok(())
+        } else {
+            Err(Error::Os {
+                what,
+                code: result.0,
+            })
+        }
+    };
+    let id = HSTRING::from(instance(path)?);
+    let mut device = 0;
+    // SAFETY: the id is a valid string and `device` receives the result.
+    failed("CM_Locate_DevNode", unsafe {
+        CM_Locate_DevNodeW(&mut device, &id, CM_LOCATE_DEVNODE_NORMAL)
+    })?;
+    // SAFETY: `device` was found just now; who refused is not asked for.
+    failed("CM_Query_And_Remove_SubTree", unsafe {
+        CM_Query_And_Remove_SubTreeW(device, None, None, CM_REMOVE_NO_RESTART)
+    })?;
+    taken_away();
+    let deadline = Instant::now() + BACK_WITHIN;
+    loop {
+        // SAFETY: as above; a removed device can be set up again with the same number.
+        let result = unsafe { CM_Setup_DevNode(device, CM_SETUP_DEVNODE_READY) };
+        // Leaving it removed would be worse than waiting: the pad would be missing until it is connected again.
+        if result == CR_SUCCESS || Instant::now() >= deadline {
+            return failed("CM_Setup_DevNode", result);
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// The id under which Windows knows the device behind an interface path.
+fn instance(path: &str) -> Result<String> {
+    let (mut kind, mut buffer) = (Default::default(), [0u8; 1024]);
+    let mut length = buffer.len() as u32;
+    // SAFETY: the path is a valid string, and the buffer is as long as `length` says.
+    let result = unsafe {
+        CM_Get_Device_Interface_PropertyW(
+            &HSTRING::from(path),
+            &DEVPKEY_Device_InstanceId,
+            &mut kind,
+            Some(buffer.as_mut_ptr()),
+            &mut length,
+            0,
+        )
+    };
+    if result != CR_SUCCESS {
+        return Err(Error::Os {
+            what: "CM_Get_Device_Interface_Property",
+            code: result.0,
+        });
+    }
+    let text: Vec<u16> = buffer[..(length as usize).min(buffer.len())]
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| u16::from_le_bytes(*pair))
+        .take_while(|&c| c != 0)
+        .collect();
+    Ok(String::from_utf16_lossy(&text))
+}
+
 /// An open pad.
 pub struct Device {
     handle: Handle,
@@ -355,6 +435,60 @@ impl Device {
             caps,
             read_done: Event::new()?,
         })
+    }
+
+    /// Opens the pad exclusively although other programs have it open: Windows itself always does, for Explorer and the
+    /// Game Bar. It is taken away from all of them for a moment, and then the first to open it is this. Fails with
+    /// [`Error::InUse`] if a program does not let go or was faster.
+    pub fn open_first(path: &str, caps: Caps) -> Result<Device> {
+        let (gone, back) = (AtomicBool::new(false), AtomicBool::new(false));
+        thread::scope(|scope| {
+            // Tries already while the device comes back: afterwards Windows tells everybody, and that is too late.
+            let first = scope.spawn(|| {
+                raise_priority();
+                while !gone.load(Ordering::Acquire) {
+                    if back.load(Ordering::Acquire) {
+                        return None;
+                    }
+                    thread::sleep(Duration::from_micros(200));
+                }
+                let mut deadline = None;
+                loop {
+                    if let Ok(device) = Device::open(path, caps, true) {
+                        return Some(device);
+                    }
+                    if back.load(Ordering::Acquire) {
+                        let end = *deadline.get_or_insert_with(|| Instant::now() + FIRST_WITHIN);
+                        if Instant::now() >= end {
+                            return None;
+                        }
+                    }
+                    thread::yield_now();
+                }
+            });
+            let result = restart(path, || gone.store(true, Ordering::Release));
+            back.store(true, Ordering::Release);
+            // A panic there counts as not opened.
+            let first = first.join().ok().flatten();
+            match (result, first) {
+                (_, Some(device)) => Ok(device),
+                _ => Err(Error::InUse),
+            }
+        })
+    }
+
+    /// Opens the pad with sharing after it was exclusive, so that other programs find it again: they look for pads only
+    /// when one is connected, so for them it is.
+    pub fn open_and_announce(path: &str, caps: Caps) -> Result<Device> {
+        // Without the rights for it the pad is shared anyway, only that others may not notice.
+        let _ = restart(path, || {});
+        let deadline = Instant::now() + BACK_WITHIN;
+        loop {
+            match Device::open(path, caps, false) {
+                Err(_) if Instant::now() < deadline => thread::sleep(Duration::from_millis(10)),
+                result => return result,
+            }
+        }
     }
 
     /// Waits for the next input report, or until `stop` is set.
@@ -514,6 +648,27 @@ mod tests {
         assert_eq!(mac_from_pairing_report(&r[..6]), None);
         r[0] = 0x05;
         assert_eq!(mac_from_pairing_report(&r), None);
+    }
+
+    #[test]
+    fn a_device_that_is_not_there_is_not_touched() {
+        let path = r"\\?\HID#VID_054C&PID_0CE6#nowhere#{4d1e55b2-f16f-11cf-88cb-001111000030}";
+        assert!(instance(path).is_err());
+        let mut taken = false;
+        assert!(restart(path, || taken = true).is_err());
+        assert!(!taken);
+        assert!(matches!(
+            Device::open_first(path, Caps::default()),
+            Err(Error::InUse)
+        ));
+    }
+
+    #[test]
+    fn devices_have_an_id() {
+        // Any HID device will do: the PC that runs the tests may have none.
+        if let Some(path) = paths().unwrap().first() {
+            assert!(instance(path).unwrap().to_uppercase().starts_with("HID\\"));
+        }
     }
 
     #[test]

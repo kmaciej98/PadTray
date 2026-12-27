@@ -195,7 +195,7 @@ fn attach(
     }
     let hidden = match watcher.set_exclusive(pad, true) {
         Ok(()) => true,
-        // Another program, maybe a game, has it open already. It stays open shared, and works anyway.
+        // Another program did not let go of it. It stays open shared, and works anyway.
         Err(padtray_pad::Error::InUse) => false,
         Err(e) => return Err(format!("the pad cannot be opened: {e}")),
     };

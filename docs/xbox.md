@@ -119,18 +119,26 @@ the input path; a report that stops the rumble is sent once more if the pad did 
 ## Hiding the DualSense
 
 While the Xbox mode is on, PadTray opens the DualSense without sharing (`CreateFile` with share mode 0) and reads it
-through that one handle, so battery, idle power-off and notices keep working. Games then cannot open it:
+through that one handle, so battery, idle power-off and notices keep working. Nobody else can open it then: DirectInput,
+SDL, Steam and Windows' own interfaces for games all find only the Xbox controller.
 
-- Hidden: DirectInput, SDL and Steam's HID access, and anything else that opens the HID device with read or write
-  access after PadTray did.
-- Not hidden: a program that had the pad open before PadTray asked for exclusive access. Then exclusive access fails,
-  PadTray keeps the pad open shared and says so (`PadInfo::exclusive` is false). Typical ones: Steam, DS4Windows,
-  a browser with a page that uses gamepads, the old PadTray (C# version), and Windows' Raw Input when a running program
-  has registered for game pads (Windows opens the device for it). Closing them and switching the mode off and on helps.
-- Not hidden either: programs that only enumerate HID devices and show the DualSense without reading it.
+That works only if nobody has the pad open before, and on Windows 11 somebody always has: Explorer opens every pad, to be
+used with it, and so does the Game Bar. So PadTray takes the pad away from them (`Device::open_first` in
+`crates/pad/src/hid.rs`):
 
-For these cases a later option can use HidHide (<https://github.com/nefarius/HidHide>), a filter driver that hides
-devices from everything except allowed programs. It is another driver to install, so it stays optional.
+1. It asks Windows to remove the device, like the *Safely remove hardware* of a USB stick. Windows asks every program that
+   has it open. If one refuses, nothing happens.
+2. It has Windows set the device up again, and tries to open it all the time meanwhile. The device is there a moment before
+   Windows tells the others, so PadTray is the first.
+
+Together this takes about 5 milliseconds. The Bluetooth connection of the pad stays. When the mode is turned off, the
+device is removed and set up once more, because the others look for a pad only when one appears.
+
+Not hidden:
+
+- If a program does not let go of the pad, or is faster, the pad stays open shared, and the settings say that games may see
+  both controllers (`PadInfo::exclusive` is false).
+- Programs that only list HID devices still show the DualSense, without being able to read it.
 
 ## Trying it out
 

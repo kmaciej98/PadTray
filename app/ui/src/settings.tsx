@@ -439,7 +439,9 @@ function XboxSection(props: {
             )}
           />
         )}
-        {driver.state === "installed" && state.settings.xboxMode && <p class="hint">{x.hidingLimit}</p>}
+        {state.settings.xboxMode && state.pads.some((pad) => isXboxOn(pad.xbox) && !pad.xbox.on.hidden) && (
+          <p class="hint">{x.hidingLimit}</p>
+        )}
       </Card>
     </Section>
   );

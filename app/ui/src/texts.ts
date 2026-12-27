@@ -127,7 +127,7 @@ const en = {
     driverOutdatedHint: "It works, but a newer one has fixed problems. Close other programs that use it first, for example DS4Windows.",
     driverUpdate: "Update",
     hidingLimit:
-      "Programs that had the pad open before the mode was turned on, such as Steam, DS4Windows or a browser tab that uses pads, still see it. Close them, then turn the mode off and on.",
+      "Another program did not let go of a pad, so games may see both controllers. Close Steam, DS4Windows or browser tabs that use pads, then turn the mode off and on.",
   },
 
   more: {
@@ -267,7 +267,7 @@ const pl: Texts = {
       "Działa, ale w nowszym poprawiono błędy. Przed aktualizacją zamknij inne programy, które go używają, na przykład DS4Windows.",
     driverUpdate: "Zaktualizuj",
     hidingLimit:
-      "Programy, które miały pada otwartego przed włączeniem trybu, na przykład Steam, DS4Windows albo karta przeglądarki używająca padów, nadal go widzą i mogą widzieć oba kontrolery. Zamknij je, a potem wyłącz i włącz tryb.",
+      "Inny program nie oddał pada, więc gry mogą widzieć oba kontrolery. Zamknij Steam, DS4Windows albo karty przeglądarki używające padów, a potem wyłącz i włącz tryb.",
   },
 
   more: {

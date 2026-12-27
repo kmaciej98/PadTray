@@ -77,10 +77,10 @@ driver for the virtual controller, [ViGEmBus](https://github.com/nefarius/ViGEmB
 contains it and installs it only if it is missing. A driver that is already there stays, also a newer one. If it does not
 work, or is an old one, the settings offer to repair or update it.
 
-While the mode is on, PadTray opens each pad so that no other program can, which hides it from games that open it later:
-they see only the Xbox controller. Programs that had the pad open before the mode was turned on, such as Steam,
-DS4Windows or a browser tab that uses pads, still see it, and a game may then see both controllers. Close those
-programs, then turn the mode off and on. Battery, notices and turning off work as before.
+While the mode is on, games see only the Xbox controller. PadTray takes the pad from the programs that have it open, which
+includes Windows itself, and keeps it for itself: that looks as if the pad had been disconnected for a moment. If a program
+does not let go of it, a game may see both controllers. The settings say so then: close Steam, DS4Windows or browser tabs
+that use pads, and turn the mode off and on. Battery, notices and turning off work as before.
 
 ### If something does not work
 
