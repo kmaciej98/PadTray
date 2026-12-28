@@ -36,6 +36,9 @@ const DRIVER_LEFT_FOR: Duration = Duration::from_secs(15 * 60);
 const LATE_TICK: Duration = Duration::from_secs(5);
 /// No pad is turned off for this long after the PC woke up.
 const AFTER_SLEEP: Duration = Duration::from_secs(60);
+/// While the PC sleeps, Windows may let the service run for a moment every 30 seconds or so. Gaps shorter than this are
+/// part of one sleep.
+const LONG_SLEEP: Duration = Duration::from_secs(5 * 60);
 
 /// What the core asks of the PC.
 pub trait Hardware {
@@ -119,6 +122,8 @@ pub struct Core<H: Hardware> {
     next_number: u32,
     dedupe: Dedupe,
     last_tick: Option<Instant>,
+    /// Set by each late tick. A short gap that begins before this belongs to the same sleep.
+    sleep_ends: Option<Instant>,
 }
 
 impl<H: Hardware> Core<H> {
@@ -133,6 +138,7 @@ impl<H: Hardware> Core<H> {
             next_number: 1,
             dedupe: Dedupe::default(),
             last_tick: None,
+            sleep_ends: None,
         }
     }
 
@@ -289,12 +295,24 @@ impl<H: Hardware> Core<H> {
         self.driver_checked = Some(now);
     }
 
+    /// Whether this tick is the first one after a sleep. Later ones of the same sleep do not count: otherwise a pad that
+    /// is left on would never be turned off while the PC sleeps.
+    fn woke_up(&mut self, now: Instant) -> bool {
+        let Some(last) = self.last_tick.replace(now) else {
+            return false;
+        };
+        let gap = now.saturating_duration_since(last);
+        if gap <= LATE_TICK {
+            return false;
+        }
+        let same_sleep = gap < LONG_SLEEP && self.sleep_ends.is_some_and(|end| last < end);
+        self.sleep_ends = Some(now + AFTER_SLEEP);
+        !same_sleep
+    }
+
     /// Called every second. Returns the notices to show.
     pub fn tick(&mut self, now: Instant) -> Vec<Notice> {
-        let woke_up = self
-            .last_tick
-            .is_some_and(|last| now.saturating_duration_since(last) > LATE_TICK);
-        self.last_tick = Some(now);
+        let woke_up = self.woke_up(now);
         if woke_up {
             log::info!("The PC was asleep. No pad is turned off for a minute");
         }
@@ -860,6 +878,46 @@ pub(crate) mod tests {
         assert!(test.core.hardware().turned_off.is_empty());
         test.ticks(1);
         assert_eq!(test.core.hardware().turned_off, [MAC]);
+    }
+
+    #[test]
+    fn idle_pads_are_turned_off_while_the_pc_dozes() {
+        let settings = Settings {
+            idle_minutes: Some(5),
+            ..Settings::default()
+        };
+        let mut test = Test::new(settings);
+        test.read(85, PadCharge::Discharging);
+        test.ticks(1);
+        // Windows lets the service run for a moment every 30 to 70 seconds.
+        for gap in [31, 39, 67, 31, 67, 30] {
+            test.now += Duration::from_secs(gap - 1);
+            test.ticks(1);
+        }
+        assert!(test.core.hardware().turned_off.is_empty(), "too early");
+        test.now += Duration::from_secs(66);
+        test.ticks(1);
+        assert_eq!(test.core.hardware().turned_off, [MAC]);
+    }
+
+    #[test]
+    fn one_sleep_counts_once() {
+        let mut test = Test::new(Settings::default());
+        let mut after = |seconds| {
+            test.now += Duration::from_secs(seconds);
+            test.core.woke_up(test.now)
+        };
+        assert!(!after(1), "the first tick");
+        assert!(!after(1));
+        assert!(after(31));
+        for gap in [39, 1, 67, 1, 1, 30] {
+            assert!(!after(gap), "the same sleep");
+        }
+        assert!(after(3600), "a long one always counts");
+        for _ in 0..AFTER_SLEEP.as_secs() {
+            assert!(!after(1));
+        }
+        assert!(after(31), "awake for a minute, then asleep again");
     }
 
     #[test]
